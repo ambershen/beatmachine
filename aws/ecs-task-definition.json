@@ -1,0 +1,60 @@
+{
+  "family": "beat-machine",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "256",
+  "memory": "512",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/beat-machine-task-role",
+  "containerDefinitions": [
+    {
+      "name": "beat-machine",
+      "image": "ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/beat-machine:latest",
+      "portMappings": [
+        {
+          "containerPort": 80,
+          "protocol": "tcp"
+        }
+      ],
+      "essential": true,
+      "environment": [
+        {
+          "name": "VITE_AWS_REGION",
+          "value": "us-east-1"
+        },
+        {
+          "name": "VITE_BEDROCK_MODEL_ID",
+          "value": "anthropic.claude-3-sonnet-20240229-v1:0"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "VITE_AWS_ACCESS_KEY_ID",
+          "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT_ID:secret:beat-machine/aws-credentials:access_key_id::"
+        },
+        {
+          "name": "VITE_AWS_SECRET_ACCESS_KEY",
+          "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT_ID:secret:beat-machine/aws-credentials:secret_access_key::"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/beat-machine",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "ecs"
+        }
+      },
+      "healthCheck": {
+        "command": [
+          "CMD-SHELL",
+          "curl -f http://localhost:80/health || exit 1"
+        ],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 60
+      }
+    }
+  ]
+}
