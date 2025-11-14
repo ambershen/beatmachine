@@ -1,5 +1,5 @@
 import OpenAI from 'openai';
-import type { BeatPreset } from '../types';
+import type { BeatPreset, DrumPattern } from '../types';
 import { beatMapper } from './beatPatterns';
 
 export class OpenAIService {
@@ -56,7 +56,7 @@ export class OpenAIService {
     try {
       // If no direct match, use GPT to understand the request
       const response = await this.openai.chat.completions.create({
-        model: 'gpt-4',
+        model: 'gpt-4o',
         messages: [
           {
             role: 'system',
@@ -114,7 +114,7 @@ export class OpenAIService {
 
     try {
       const response = await this.openai.chat.completions.create({
-        model: 'gpt-4',
+        model: 'gpt-4o',
         messages: [
           {
             role: 'system',
@@ -180,6 +180,90 @@ export class OpenAIService {
   // Check if OpenAI API is configured
   isConfigured(): boolean {
     return !!this.openai;
+  }
+
+  async generateBeatFromMood(mood: string, intensity: number): Promise<BeatPreset | null> {
+    const clampedIntensity = Math.max(0, Math.min(1, intensity || 0.5));
+
+    const fallback = () => {
+      return beatMapper.mapInputToBeat(mood) || beatMapper.generateRandomBeat();
+    };
+
+    if (!this.openai) {
+      return fallback();
+    }
+
+    try {
+      const response = await this.openai.chat.completions.create({
+        model: 'gpt-4o',
+        messages: [
+          {
+            role: 'system',
+            content:
+              `You are a drum programming expert. Given a MOOD and INTENSITY (0-1), RETURN STRICT JSON ONLY matching this schema:
+{
+  "genre": "techno|house|trap|hip-hop|rock|metal|breakbeat|custom",
+  "tempo": 60-200,
+  "swing": 0.0-0.3,
+  "pattern": {
+    "kick": number[], "snare": number[], "hihat": number[],
+    "openhat"?: number[], "clap"?: number[], "crash"?: number[], "ride"?: number[]
+  },
+  "accents": { "kick"?: { [step:number]: 0.4-1.0 }, "snare"?: { ... }, "hihat"?: { ... } },
+  "name": string, "description": string
+}
+Rules: steps are integers 0-15; clamp to range; no prose; keep arrays unique & sorted.`
+          },
+          {
+            role: 'user',
+            content: `Mood: ${mood}. Intensity: ${clampedIntensity}. Map intensity to tempo/density/swing.`
+          }
+        ],
+        temperature: 0.6,
+        max_tokens: 350
+      });
+
+      const content = response.choices[0]?.message?.content || '';
+      const parsed = JSON.parse(content);
+
+      // Validate and sanitize
+      const tempo = Math.max(60, Math.min(200, Number(parsed.tempo) || 120));
+      const swing = Math.max(0, Math.min(0.3, Number(parsed.swing) || 0));
+
+      const sanitizeSteps = (arr: number[] = []) => Array.from(new Set(
+        (arr || []).map((n: any) => Math.max(0, Math.min(15, Number(n))))
+      )).sort((a, b) => a - b);
+
+      const pattern: DrumPattern = {
+        kick: sanitizeSteps(parsed?.pattern?.kick),
+        snare: sanitizeSteps(parsed?.pattern?.snare),
+        hihat: sanitizeSteps(parsed?.pattern?.hihat),
+        openhat: sanitizeSteps(parsed?.pattern?.openhat),
+        clap: sanitizeSteps(parsed?.pattern?.clap),
+        crash: sanitizeSteps(parsed?.pattern?.crash),
+        ride: sanitizeSteps(parsed?.pattern?.ride),
+        accents: parsed?.accents || undefined
+      };
+
+      const preset: BeatPreset = {
+        id: `mood-${Date.now()}`,
+        name: parsed?.name || `Mood: ${mood}`,
+        genre: (parsed?.genre || 'custom'),
+        tempo,
+        pattern,
+        description: parsed?.description || `Generated from mood '${mood}'`,
+        keywords: [mood, 'mood', 'gpt-4o'],
+        swing
+      };
+
+      return preset;
+    } catch (err) {
+      try {
+        return fallback();
+      } catch {
+        return beatMapper.generateRandomBeat();
+      }
+    }
   }
 }
 

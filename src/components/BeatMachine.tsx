@@ -3,7 +3,7 @@ import { Play, Pause, Square, Mic, MicOff } from 'lucide-react';
 import { DrumEngine } from '../utils/drumEngine';
 import type { DrumPattern, BeatPreset } from '../types';
 import { beatMapper } from '../utils/beatPatterns';
-import { openaiService } from '../utils/openaiService';
+import { modalService } from '../utils/modalService';
 
 interface BeatMachineProps {
   className?: string;
@@ -22,6 +22,9 @@ export const BeatMachine: React.FC<BeatMachineProps> = ({ className = '' }) => {
   const [suggestions, setSuggestions] = useState<BeatPreset[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isOpenAIConfigured, setIsOpenAIConfigured] = useState(false);
+  const [moodInput, setMoodInput] = useState('');
+  const [intensity, setIntensity] = useState(0.6);
+  const [useMoodGenerator, setUseMoodGenerator] = useState(true);
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -38,11 +41,10 @@ export const BeatMachine: React.FC<BeatMachineProps> = ({ className = '' }) => {
       
       drumEngine.onStepChange(stepCallback);
       
-      // Check OpenAI configuration
-      setIsOpenAIConfigured(openaiService.isConfigured());
+      setIsOpenAIConfigured(modalService.isConfigured());
       
       // Load default preset
-      const defaultPreset = beatMapper.getPresetById('classic-rock');
+      const defaultPreset = beatMapper.getPresetById('rock-classic');
       if (defaultPreset) {
         loadPreset(defaultPreset);
       }
@@ -62,6 +64,7 @@ export const BeatMachine: React.FC<BeatMachineProps> = ({ className = '' }) => {
     setTempo(preset.tempo);
     drumEngine.setPattern(preset.pattern);
     drumEngine.setTempo(preset.tempo);
+    drumEngine.setSwing(preset.swing ?? 0);
   }, [drumEngine]);
 
   // Handle play/pause
@@ -82,6 +85,12 @@ export const BeatMachine: React.FC<BeatMachineProps> = ({ className = '' }) => {
     setCurrentStep(0);
   };
 
+  const handleClear = () => {
+    const empty: DrumPattern = { kick: [], snare: [], hihat: [], openhat: [], clap: [], crash: [], ride: [], accents: {} };
+    setPattern(empty);
+    drumEngine.setPattern(empty);
+  };
+
   // Handle tempo change
   const handleTempoChange = (newTempo: number) => {
     setTempo(newTempo);
@@ -90,13 +99,14 @@ export const BeatMachine: React.FC<BeatMachineProps> = ({ className = '' }) => {
 
   // Toggle step in pattern
   const toggleStep = (drum: keyof DrumPattern, step: number) => {
-    const newPattern = { ...pattern };
-    const drumSteps = newPattern[drum] || [];
+    if (drum === 'accents') return;
+    const newPattern = { ...pattern } as DrumPattern;
+    const drumSteps: number[] = (newPattern[drum] as number[]) || [];
     
     if (drumSteps.includes(step)) {
-      newPattern[drum] = drumSteps.filter(s => s !== step);
+      newPattern[drum] = drumSteps.filter((s: number) => s !== step) as any;
     } else {
-      newPattern[drum] = [...drumSteps, step].sort((a, b) => a - b);
+      newPattern[drum] = ([...drumSteps, step] as number[]).sort((a, b) => a - b) as any;
     }
     
     setPattern(newPattern);
@@ -105,21 +115,21 @@ export const BeatMachine: React.FC<BeatMachineProps> = ({ className = '' }) => {
 
   // Handle text input for beat generation
   const handleTextSubmit = async () => {
-    if (!textInput.trim()) return;
-    
+    const input = useMoodGenerator ? moodInput : textInput;
+    if (!input.trim()) return;
     setIsProcessing(true);
     try {
-      const preset = await openaiService.generateBeatFromText(textInput);
-      if (preset) {
-        loadPreset(preset);
+      if (useMoodGenerator) {
+        const preset = await modalService.generateBeatFromMood(input, intensity);
+        if (preset) loadPreset(preset);
+      } else {
+        const preset = await modalService.generateBeatFromText(input);
+        if (preset) loadPreset(preset);
       }
     } catch (error) {
       console.error('Error generating beat:', error);
-      // Fallback to local mapping
-      const fallback = beatMapper.mapInputToBeat(textInput);
-      if (fallback) {
-        loadPreset(fallback);
-      }
+      const fallback = beatMapper.mapInputToBeat(input);
+      if (fallback) loadPreset(fallback);
     } finally {
       setIsProcessing(false);
       setShowSuggestions(false);
@@ -141,7 +151,7 @@ export const BeatMachine: React.FC<BeatMachineProps> = ({ className = '' }) => {
   // Start voice recording
   const startRecording = async () => {
     if (!isOpenAIConfigured) {
-      alert('Voice input requires OpenAI API configuration. Please set up your API key in the .env file.');
+      alert('Voice input requires Modal service configuration. Please set VITE_MODAL_BASE_URL.');
       return;
     }
 
@@ -181,12 +191,15 @@ export const BeatMachine: React.FC<BeatMachineProps> = ({ className = '' }) => {
   const processVoiceInput = async (audioBlob: Blob) => {
     setIsProcessing(true);
     try {
-      const transcription = await openaiService.transcribeAudio(audioBlob);
-      setTextInput(transcription);
-      
-      const preset = await openaiService.generateBeatFromText(transcription);
-      if (preset) {
-        loadPreset(preset);
+      const transcription = await modalService.transcribeAudio(audioBlob);
+      if (useMoodGenerator) {
+        setMoodInput(transcription);
+        const preset = await modalService.generateBeatFromMood(transcription, intensity);
+        if (preset) loadPreset(preset);
+      } else {
+        setTextInput(transcription);
+        const preset = await modalService.generateBeatFromText(transcription);
+        if (preset) loadPreset(preset);
       }
     } catch (error) {
       console.error('Error processing voice input:', error);
@@ -197,13 +210,16 @@ export const BeatMachine: React.FC<BeatMachineProps> = ({ className = '' }) => {
 
   // Manual drum trigger
   const triggerDrum = (drum: keyof DrumPattern) => {
-    drumEngine.triggerDrum(drum);
+    if (drum === 'accents') return;
+    drumEngine.triggerDrum(drum as any);
   };
 
   const drumTracks = [
     { name: 'KICK', key: 'kick' as keyof DrumPattern, color: 'bg-green-500' },
     { name: 'SNARE', key: 'snare' as keyof DrumPattern, color: 'bg-green-500' },
     { name: 'HI-HAT', key: 'hihat' as keyof DrumPattern, color: 'bg-green-500' },
+    { name: 'OPEN-HAT', key: 'openhat' as keyof DrumPattern, color: 'bg-green-500' },
+    { name: 'CLAP', key: 'clap' as keyof DrumPattern, color: 'bg-green-500' },
   ];
 
   return (
@@ -222,23 +238,51 @@ export const BeatMachine: React.FC<BeatMachineProps> = ({ className = '' }) => {
           <div className="flex gap-2">
             <input
               type="text"
-              value={textInput}
-              onChange={(e) => handleTextInputChange(e.target.value)}
-              placeholder="Describe the mood you want... (e.g., 'upbeat', 'chill', 'emotional')"
+              value={useMoodGenerator ? moodInput : textInput}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (useMoodGenerator) {
+                  setMoodInput(v);
+                } else {
+                  handleTextInputChange(v);
+                }
+              }}
+              placeholder={useMoodGenerator ? "Describe the mood (e.g., 'uplifting dreamy', 'dark aggressive')" : "Describe the beat (e.g., 'hip hop groove', 'techno drive')"}
               className="flex-1 bg-retro-purple border border-electric-blue px-4 py-2 text-white placeholder-light-gray focus:outline-none focus:ring-2 focus:ring-neon-green"
               onKeyDown={(e) => e.key === 'Enter' && handleTextSubmit()}
             />
             <button
               onClick={handleTextSubmit}
-              disabled={isProcessing || !textInput.trim()}
+              disabled={isProcessing || !(useMoodGenerator ? moodInput.trim() : textInput.trim())}
               className="pixel-button disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isProcessing ? 'GENERATING...' : 'GENERATE'}
             </button>
+            <button
+              onClick={() => setUseMoodGenerator(!useMoodGenerator)}
+              className={`pixel-button ${useMoodGenerator ? 'bg-neon-green text-black' : ''}`}
+            >
+              {useMoodGenerator ? 'MOOD (GPT-4o)' : 'GENRE'}
+            </button>
           </div>
+          {useMoodGenerator && (
+            <div className="flex items-center gap-3 text-gray-700 mt-2">
+              <span>Intensity</span>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                value={intensity}
+                onChange={(e) => setIntensity(parseFloat(e.target.value))}
+                className="w-40"
+              />
+              <span className="w-12 text-gray-700">{intensity.toFixed(2)}</span>
+            </div>
+          )}
           
           {/* Suggestions dropdown */}
-          {showSuggestions && suggestions.length > 0 && (
+          {!useMoodGenerator && showSuggestions && suggestions.length > 0 && (
             <div className="absolute top-full left-0 right-0 bg-gray-100 border border-gray-400 mt-1 z-10">
               {suggestions.map((suggestion) => (
                 <button
@@ -272,7 +316,7 @@ export const BeatMachine: React.FC<BeatMachineProps> = ({ className = '' }) => {
           </button>
           {!isOpenAIConfigured && (
             <div className="text-xs text-gray-600 text-center">
-              Voice input requires OpenAI API key configuration
+              Voice input requires Modal service configuration
             </div>
           )}
         </div>
@@ -287,6 +331,9 @@ export const BeatMachine: React.FC<BeatMachineProps> = ({ className = '' }) => {
         <button onClick={handleStop} className="pixel-button flex items-center gap-2">
           <Square size={20} />
           STOP
+        </button>
+        <button onClick={handleClear} className="pixel-button flex items-center gap-2">
+          CLEAR
         </button>
         <div className="flex items-center gap-2 text-gray-700">
           <span>BPM:</span>
@@ -325,7 +372,7 @@ export const BeatMachine: React.FC<BeatMachineProps> = ({ className = '' }) => {
                 </button>
               </div>
               {Array.from({ length: 16 }, (_, step) => {
-                const isActive = pattern[track.key]?.includes(step) || false;
+                const isActive = Array.isArray(pattern[track.key]) && (pattern[track.key] as number[]).includes(step);
                 const isCurrentStep = isPlaying && currentStep === step;
                 
                 return (

@@ -113,10 +113,7 @@ export class BeatMachineStack extends cdk.Stack {
         VITE_AWS_REGION: this.region,
         VITE_BEDROCK_MODEL_ID: 'anthropic.claude-3-sonnet-20240229-v1:0',
       },
-      secrets: {
-        VITE_AWS_ACCESS_KEY_ID: ecs.Secret.fromSecretsManager(awsCredentials, 'access_key_id'),
-        VITE_AWS_SECRET_ACCESS_KEY: ecs.Secret.fromSecretsManager(awsCredentials, 'secret_access_key'),
-      },
+      // No secrets injected into the static web container
       logging: ecs.LogDrivers.awsLogs({
         streamPrefix: 'ecs',
         logGroup,

@@ -6,6 +6,7 @@ export interface DrumKit {
   snare: Tone.Player;
   hihat: Tone.Player;
   openhat: Tone.Player;
+  clap: Tone.Player;
   crash: Tone.Player;
   ride: Tone.Player;
 }
@@ -18,6 +19,7 @@ export class DrumEngine {
   private pattern: DrumPattern = { kick: [], snare: [], hihat: [] };
   private tempo = 120;
   private stepCallbacks: ((step: number) => void)[] = [];
+  private swing = 0;
 
   constructor() {
     // Initialize drum kit with synthesized sounds
@@ -26,6 +28,7 @@ export class DrumEngine {
       snare: new Tone.Player().toDestination(),
       hihat: new Tone.Player().toDestination(),
       openhat: new Tone.Player().toDestination(),
+      clap: new Tone.Player().toDestination(),
       crash: new Tone.Player().toDestination(),
       ride: new Tone.Player().toDestination(),
     };
@@ -45,7 +48,9 @@ export class DrumEngine {
     const snareSynth = new Tone.NoiseSynth({
       noise: { type: 'white' },
       envelope: { attack: 0.005, decay: 0.1, sustain: 0.0 }
-    }).toDestination();
+    });
+    const snareGain = new Tone.Gain(0.7).toDestination();
+    snareSynth.connect(snareGain);
 
     const hihatSynth = new Tone.MetalSynth({
       envelope: { attack: 0.001, decay: 0.1, release: 0.01 },
@@ -55,34 +60,63 @@ export class DrumEngine {
       octaves: 1.5
     }).toDestination();
 
+    const openhatSynth = new Tone.MetalSynth({
+      envelope: { attack: 0.001, decay: 0.4, release: 0.2 },
+      harmonicity: 5.1,
+      modulationIndex: 32,
+      resonance: 5000,
+      octaves: 1.5
+    });
+    const openhatGain = new Tone.Gain(1.6).toDestination();
+    openhatSynth.connect(openhatGain);
+
     // Override players with synthetic sounds
     this.drumKit.kick.dispose();
     this.drumKit.snare.dispose();
     this.drumKit.hihat.dispose();
+    this.drumKit.clap.dispose();
 
     // Create new players that trigger synths
     this.drumKit.kick = {
-      start: () => kickSynth.triggerAttackRelease('C2', '8n'),
+      start: (time?: number, _?: any, __?: any, velocity?: number) =>
+        kickSynth.triggerAttackRelease('C2', '8n', time, velocity),
     } as any;
 
     this.drumKit.snare = {
-      start: () => snareSynth.triggerAttackRelease('8n'),
+      start: (time?: number, _?: any, __?: any, velocity?: number) =>
+        snareSynth.triggerAttackRelease('8n', time, velocity),
     } as any;
 
     this.drumKit.hihat = {
-      start: () => hihatSynth.triggerAttackRelease('C4', '32n'),
+      start: (time?: number, _?: any, __?: any, velocity?: number) =>
+        hihatSynth.triggerAttackRelease('C4', '32n', time, velocity),
     } as any;
 
     this.drumKit.openhat = {
-      start: () => hihatSynth.triggerAttackRelease('C4', '8n'),
+      start: (time?: number, _?: any, __?: any, velocity?: number) =>
+        openhatSynth.triggerAttackRelease('C5', '8n', time, velocity),
     } as any;
 
     this.drumKit.crash = {
-      start: () => hihatSynth.triggerAttackRelease('C5', '2n'),
+      start: (time?: number, _?: any, __?: any, velocity?: number) =>
+        hihatSynth.triggerAttackRelease('C5', '2n', time, velocity),
     } as any;
 
     this.drumKit.ride = {
-      start: () => hihatSynth.triggerAttackRelease('C4', '4n'),
+      start: (time?: number, _?: any, __?: any, velocity?: number) =>
+        hihatSynth.triggerAttackRelease('C4', '4n', time, velocity),
+    } as any;
+
+    const clapSynth = new Tone.NoiseSynth({
+      noise: { type: 'white' },
+      envelope: { attack: 0.001, decay: 0.25, sustain: 0.0 }
+    });
+    const clapGain = new Tone.Gain(1.8).toDestination();
+    clapSynth.connect(clapGain);
+
+    this.drumKit.clap = {
+      start: (time?: number) =>
+        clapSynth.triggerAttackRelease('16n', time),
     } as any;
   }
 
@@ -101,6 +135,12 @@ export class DrumEngine {
     Tone.Transport.bpm.value = this.tempo;
   }
 
+  setSwing(amount: number) {
+    this.swing = Math.max(0, Math.min(0.3, amount || 0));
+    Tone.Transport.swing = this.swing;
+    Tone.Transport.swingSubdivision = '16n';
+  }
+
   getTempo(): number {
     return this.tempo;
   }
@@ -116,16 +156,22 @@ export class DrumEngine {
         
         // Trigger drums based on pattern
         if (this.pattern.kick.includes(step)) {
-          this.drumKit.kick.start(time);
+          const vel = this.pattern.accents?.kick?.[step] ?? 1;
+          (this.drumKit.kick as any).start(time, undefined, undefined, vel);
         }
         if (this.pattern.snare.includes(step)) {
-          this.drumKit.snare.start(time);
+          const vel = this.pattern.accents?.snare?.[step] ?? 1;
+          (this.drumKit.snare as any).start(time, undefined, undefined, vel);
         }
         if (this.pattern.hihat.includes(step)) {
-          this.drumKit.hihat.start(time);
+          const vel = this.pattern.accents?.hihat?.[step] ?? 1;
+          (this.drumKit.hihat as any).start(time, undefined, undefined, vel);
         }
         if (this.pattern.openhat?.includes(step)) {
           this.drumKit.openhat.start(time);
+        }
+        if (this.pattern.clap?.includes(step)) {
+          this.drumKit.clap.start(time);
         }
         if (this.pattern.crash?.includes(step)) {
           this.drumKit.crash.start(time);

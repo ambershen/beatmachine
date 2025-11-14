@@ -11,9 +11,10 @@ export const BEAT_PRESETS: BeatPreset[] = [
       snare: [],
       hihat: [1, 3, 5, 7, 9, 11, 13, 15],
       openhat: [6, 14],
+      clap: [4, 12],
     },
     description: 'Driving techno beat with relentless four-on-the-floor kick and tight hi-hats',
-    keywords: ['techno', 'driving', 'minimal', 'four on the floor', 'electronic', 'underground', 'berlin']
+    keywords: ['techno', 'driving', 'minimal', 'four on the floor', 'electronic', 'underground', 'berlin', 'open hat', 'clap']
   },
   {
     id: 'hip-hop-groove',
@@ -24,9 +25,11 @@ export const BEAT_PRESETS: BeatPreset[] = [
       kick: [0, 6, 10, 14],
       snare: [4, 12],
       hihat: [2, 6, 10, 14],
+      openhat: [7, 15],
+      clap: [4, 12],
     },
     description: 'Laid-back hip hop groove with syncopated kick and classic boom-bap feel',
-    keywords: ['hip hop', 'rap', 'groove', 'syncopated', 'laid back', 'chill', 'boom bap', 'classic']
+    keywords: ['hip hop', 'rap', 'groove', 'syncopated', 'laid back', 'chill', 'boom bap', 'classic', 'clap', 'open hat']
   },
   {
     id: 'house-classic',
@@ -38,9 +41,10 @@ export const BEAT_PRESETS: BeatPreset[] = [
       snare: [4, 12],
       hihat: [2, 6, 10, 14],
       openhat: [7, 15],
+      clap: [4, 12],
     },
     description: 'Classic house beat with four-on-the-floor kick, crisp snare, and signature open hi-hats',
-    keywords: ['house', 'classic', 'four on the floor', 'dance', 'club', 'chicago', 'disco', 'groove']
+    keywords: ['house', 'classic', 'four on the floor', 'dance', 'club', 'chicago', 'disco', 'groove', 'open hat', 'clap']
   },
 
 
@@ -53,9 +57,11 @@ export const BEAT_PRESETS: BeatPreset[] = [
       kick: [0, 6, 10],
       snare: [8],
       hihat: [1, 2, 4, 5, 6, 7, 9, 11, 13, 14, 15],
+      clap: [8],
+      openhat: [15],
     },
     description: 'Melodic trap beat with syncopated kick and intricate hi-hat patterns',
-    keywords: ['trap', 'melodic', 'modern', 'syncopated', 'intricate', 'atlanta', 'emotional']
+    keywords: ['trap', 'melodic', 'modern', 'syncopated', 'intricate', 'atlanta', 'emotional', 'clap', 'open hat']
   },
   {
     id: 'rock-classic',
@@ -92,9 +98,11 @@ export const BEAT_PRESETS: BeatPreset[] = [
       kick: [0, 6, 12],
       snare: [8],
       hihat: [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15],
+      clap: [8],
+      openhat: [15],
     },
     description: 'Modern trap beat at optimal 140 BPM with heavy 808 kicks and signature rapid-fire hi-hats',
-    keywords: ['trap', '808', 'modern', 'hip hop', 'atlanta', 'heavy bass', 'rapid', 'snappy', 'mainstream']
+    keywords: ['trap', '808', 'modern', 'hip hop', 'atlanta', 'heavy bass', 'rapid', 'snappy', 'mainstream', 'clap', 'open hat']
   },
   {
     id: 'breakbeat',
@@ -105,9 +113,11 @@ export const BEAT_PRESETS: BeatPreset[] = [
       kick: [0, 6, 10],
       snare: [4, 13],
       hihat: [2, 8, 12, 14],
+      openhat: [10, 14],
+      clap: [12],
     },
     description: 'Classic breakbeat pattern with syncopated snare',
-    keywords: ['breakbeat', 'amen break', 'jungle', 'drum and bass', 'syncopated']
+    keywords: ['breakbeat', 'amen break', 'jungle', 'drum and bass', 'syncopated', 'open hat', 'clap']
   }
 ];
 

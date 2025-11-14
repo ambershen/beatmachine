@@ -3,8 +3,14 @@ export interface DrumPattern {
   snare: number[];
   hihat: number[];
   openhat?: number[];
+  clap?: number[];
   crash?: number[];
   ride?: number[];
+  accents?: {
+    kick?: Record<number, number>;
+    snare?: Record<number, number>;
+    hihat?: Record<number, number>;
+  };
 }
 
 export interface BeatPreset {
@@ -15,4 +21,5 @@ export interface BeatPreset {
   pattern: DrumPattern;
   description: string;
   keywords: string[];
+  swing?: number;
 }
